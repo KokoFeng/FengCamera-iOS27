@@ -245,11 +245,10 @@ object Fx {
     // ---------- Galeri ----------
     fun items(ctx: Context): List<Item> {
         val col = MediaStore.Files.getContentUri("external")
-        val f = MediaStore.Files.FileColumns
-        val proj = arrayOf(f._ID, f.DISPLAY_NAME, f.MEDIA_TYPE)
-        val sel = "${f.RELATIVE_PATH} LIKE ? AND (${f.MEDIA_TYPE}=1 OR ${f.MEDIA_TYPE}=3)"
+        val proj = arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DISPLAY_NAME, MediaStore.Files.FileColumns.MEDIA_TYPE)
+        val sel = "${MediaStore.Files.FileColumns.RELATIVE_PATH} LIKE ? AND (${MediaStore.Files.FileColumns.MEDIA_TYPE}=1 OR ${MediaStore.Files.FileColumns.MEDIA_TYPE}=3)"
         val raw = mutableListOf<Triple<Long, String, Boolean>>()
-        ctx.contentResolver.query(col, proj, sel, arrayOf("%FengCamera%"), "${f.DATE_ADDED} DESC")?.use { c ->
+        ctx.contentResolver.query(col, proj, sel, arrayOf("%FengCamera%"), "${MediaStore.Files.FileColumns.DATE_ADDED} DESC")?.use { c ->
             while (c.moveToNext()) raw.add(Triple(c.getLong(0), c.getString(1) ?: "", c.getInt(2) == 3))
         }
         fun uri(id: Long, v: Boolean) = ContentUris.withAppendedId(

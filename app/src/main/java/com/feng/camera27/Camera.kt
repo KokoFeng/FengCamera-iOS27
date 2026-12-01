@@ -221,10 +221,10 @@ class CamState(private val prefs: SharedPreferences) {
     var vidFps by mutableIntStateOf(prefs.getInt("vidFps", 30))
     val imgQuality: Int get() = listOf(75, 88, 95, 100)[imgQ]
     val capSide: Int get() = listOf(0, 3200, 2048)[imgRes]
-    fun setImgQ(i: Int) { imgQ = i; prefs.edit().putInt("imgQ", i).apply() }
-    fun setImgRes(i: Int) { imgRes = i; prefs.edit().putInt("imgRes", i).apply() }
-    fun setVidRes(i: Int) { vidRes = i; prefs.edit().putInt("vidRes", i).apply() }
-    fun setVidFps(i: Int) { vidFps = i; prefs.edit().putInt("vidFps", i).apply() }
+    fun updateImgQ(i: Int) { imgQ = i; prefs.edit().putInt("imgQ", i).apply() }
+    fun updateImgRes(i: Int) { imgRes = i; prefs.edit().putInt("imgRes", i).apply() }
+    fun updateVidRes(i: Int) { vidRes = i; prefs.edit().putInt("vidRes", i).apply() }
+    fun updateVidFps(i: Int) { vidFps = i; prefs.edit().putInt("vidFps", i).apply() }
     fun chip(): String = if (mode.isVideo) "${listOf("HD", "FHD", "4K")[vidRes]} $vidFps" else "JPEG $imgQuality"
 
     fun savePins(p: Set<String>) { pins = p; prefs.edit().putStringSet("pins", p).apply() }
@@ -979,15 +979,15 @@ fun QualitySheet(st: CamState, h: CamHolder, modifier: Modifier) {
             if (mode.isVideo) {
                 val sup = remember(h.tick) { try { h.camera?.let { QualitySelector.getSupportedQualities(it.cameraInfo) } } catch (e: Exception) { null } }
                 Caption("RESOLUSI VIDEO")
-                Segmented(listOf("HD 720p", "FHD 1080p", "4K"), st.vidRes, listOf(Quality.HD, Quality.FHD, Quality.UHD).map { sup == null || it in sup }) { st.setVidRes(it) }
+                Segmented(listOf("HD 720p", "FHD 1080p", "4K"), st.vidRes, listOf(Quality.HD, Quality.FHD, Quality.UHD).map { sup == null || it in sup }) { st.updateVidRes(it) }
                 Caption("FRAME RATE")
-                Segmented(listOf("30 fps", "60 fps"), if (st.vidFps == 60) 1 else 0, null) { st.setVidFps(if (it == 1) 60 else 30) }
+                Segmented(listOf("30 fps", "60 fps"), if (st.vidFps == 60) 1 else 0, null) { st.updateVidFps(if (it == 1) 60 else 30) }
                 Text("Kamera dimuat ulang saat pengaturan diubah.", color = Color.White.copy(.5f), fontSize = 10.5.sp)
             } else {
                 Caption("KUALITAS FOTO (JPEG)")
-                Segmented(listOf("Hemat", "Standar", "Tinggi", "Maks"), st.imgQ, null) { st.setImgQ(it) }
+                Segmented(listOf("Hemat", "Standar", "Tinggi", "Maks"), st.imgQ, null) { st.updateImgQ(it) }
                 Caption("RESOLUSI FOTO")
-                Segmented(listOf("Penuh", "Sedang", "Hemat"), st.imgRes, null) { st.setImgRes(it) }
+                Segmented(listOf("Penuh", "Sedang", "Hemat"), st.imgRes, null) { st.updateImgRes(it) }
                 Text("Sedang = sisi terpanjang 3200 px, Hemat = 2048 px.", color = Color.White.copy(.5f), fontSize = 10.5.sp)
             }
         }

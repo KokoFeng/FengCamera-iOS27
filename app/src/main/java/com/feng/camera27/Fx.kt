@@ -75,12 +75,12 @@ object Fx {
     fun stamp(): String = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
 
     // ---------- warna: Styles & Filters ----------
-    private fun sat(s: Float) = ColorMatrix().apply { setSaturation(s) }
-    private fun con(c: Float, b: Float = 0f): ColorMatrix {
+    internal fun sat(s: Float) = ColorMatrix().apply { setSaturation(s) }
+    internal fun con(c: Float, b: Float = 0f): ColorMatrix {
         val t = (1 - c) * 127.5f + b
         return ColorMatrix(floatArrayOf(c, 0f, 0f, 0f, t, 0f, c, 0f, 0f, t, 0f, 0f, c, 0f, t, 0f, 0f, 0f, 1f, 0f))
     }
-    private fun mul(vararg m: ColorMatrix) = ColorMatrix().apply { m.forEach { postConcat(it) } }
+    internal fun mul(vararg m: ColorMatrix) = ColorMatrix().apply { m.forEach { postConcat(it) } }
 
     fun matrix(style: Int, filter: Int, night: Boolean): ColorMatrix? {
         val l = mutableListOf<ColorMatrix>()
@@ -111,88 +111,14 @@ object Fx {
         )
     }
 
-    private fun tint(b: Bitmap, m: ColorMatrix?): Bitmap {
+    fun tint(b: Bitmap, m: ColorMatrix?): Bitmap {
         if (m == null) return b
         val o = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
         Canvas(o).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(m) })
         return o
     }
 
-    suspend fun process(
-        raw: Bitmap, style: Int, filter: Int, night: Boolean,
-        portrait: Boolean, depth: Float, light: Int
-    ): Bitmap {
-        val b = if (portrait) portrait(raw, depth, light) else raw
-        return tint(b, matrix(style, filter, night))
-    }
-
-    // ---------- Portrait: segmentasi + blur software ----------
-    private fun scaleMax(b: Bitmap, m: Int): Bitmap {
-        val s = m.toFloat() / maxOf(b.width, b.height)
-        if (s >= 1f) return b
-        return Bitmap.createScaledBitmap(b, (b.width * s).toInt(), (b.height * s).toInt(), true)
-    }
-
-    private suspend fun segment(b: Bitmap): Bitmap? = suspendCancellableCoroutine { c ->
-        val seg = Segmentation.getClient(
-            SelfieSegmenterOptions.Builder()
-                .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE).build()
-        )
-        seg.process(InputImage.fromBitmap(b, 0)).addOnSuccessListener { r ->
-            val w = r.width
-            val h = r.height
-            val buf = r.buffer
-            buf.rewind()
-            val px = IntArray(w * h)
-            for (i in px.indices) {
-                val a = (buf.float.coerceIn(0f, 1f) * 255).toInt()
-                px[i] = a shl 24
-            }
-            val m = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
-            // lembutkan tepi mask
-            val soft = Bitmap.createScaledBitmap(
-                Bitmap.createScaledBitmap(m, (w / 4).coerceAtLeast(1), (h / 4).coerceAtLeast(1), true), w, h, true
-            )
-            c.resume(soft)
-        }.addOnFailureListener { c.resume(null) }
-    }
-
-    private fun blur(b: Bitmap, k: Float): Bitmap {
-        val w = (b.width / k).toInt().coerceAtLeast(8)
-        val h = (b.height / k).toInt().coerceAtLeast(8)
-        val s1 = Bitmap.createScaledBitmap(b, w, h, true)
-        val s2 = Bitmap.createScaledBitmap(s1, (w / 2).coerceAtLeast(4), (h / 2).coerceAtLeast(4), true)
-        val up = Bitmap.createScaledBitmap(s2, w, h, true)
-        return Bitmap.createScaledBitmap(up, b.width, b.height, true)
-    }
-
-    private suspend fun portrait(src: Bitmap, depth: Float, light: Int): Bitmap {
-        val small = scaleMax(src, 1600)
-        val mask = segment(small) ?: return small
-        val k = (28f / depth).coerceIn(1f, 26f)
-        val bg = if (k <= 1.2f) small else blur(small, k)
-        val fg = small.copy(Bitmap.Config.ARGB_8888, true)
-        Canvas(fg).drawBitmap(mask, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
-        val out = Bitmap.createBitmap(small.width, small.height, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(out)
-        when (light) {
-            3, 4 -> cv.drawColor(Color.BLACK)
-            2 -> cv.drawBitmap(bg, 0f, 0f, Paint().apply {
-                colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(.75f, .75f, .75f, 1f) })
-            })
-            else -> cv.drawBitmap(bg, 0f, 0f, null)
-        }
-        val fp = Paint(Paint.FILTER_BITMAP_FLAG)
-        fp.colorFilter = when (light) {
-            1 -> ColorMatrixColorFilter(mul(con(1.12f, 8f), sat(1.05f)))
-            2 -> ColorMatrixColorFilter(con(1.25f, -6f))
-            3 -> ColorMatrixColorFilter(con(1.1f))
-            4 -> ColorMatrixColorFilter(mul(sat(0f), con(1.2f)))
-            else -> null
-        }
-        cv.drawBitmap(fg, 0f, 0f, fp)
-        return out
-    }
+    fun finish(b: Bitmap, style: Int, filter: Int, night: Boolean): Bitmap = tint(b, matrix(style, filter, night))
 
     // ---------- Pano ----------
     fun strip(b: Bitmap): Bitmap {
@@ -212,7 +138,8 @@ object Fx {
     }
 
     // ---------- Simpan ----------
-    fun saveJpeg(ctx: Context, b: Bitmap, name: String, q: Int): Uri? {
+    fun saveJpeg(ctx: Context, src: Bitmap, name: String, q: Int, cap: Int): Uri? {
+        val b = if (cap > 0) Seg.scaleMax(src, cap) else src
         val cv = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, "$name.jpg")
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")

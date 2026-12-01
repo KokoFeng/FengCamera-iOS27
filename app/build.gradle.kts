@@ -36,5 +36,8 @@ dependencies {
     implementation("androidx.camera:camera-view:$cx")
     implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.camera:camera-extensions:$cx")
     implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta5")
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    implementation("com.google.android.gms:play-services-tasks:18.2.0")
 }
